@@ -7,7 +7,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-**Give a team read access to a ledger. Let one person approve payments.** Better Auth ReBAC is a community plugin for [Better Auth](https://www.better-auth.com/) that lets you assign roles to users and teams on individual objects.
+**Give a team read access to a ledger. Let one person approve payments.** Better Auth ReBAC is a community plugin for [Better Auth](https://www.better-auth.com/docs/concepts/plugins) that lets you assign roles to users and teams on individual objects.
 
 **One PostgreSQL table · One query per permission check · Zero added runtime dependencies**
 
@@ -19,7 +19,7 @@ pnpm add better-auth-rebac
 
 ## How it works
 
-The same person can have access through a team and through a direct grant. Here are Alice’s two paths to the HQ ledger.
+The plugin borrows a simple idea from [Google’s Zanzibar paper](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/). You can grant a role to one person or to everyone who belongs to a team. Alice has both kinds of access to the HQ ledger.
 
 ```mermaid
 flowchart LR
@@ -176,28 +176,10 @@ Starting with beta.2, every operation requires a tenant ID. Replace `relations(p
 2. **Only if all legacy grants belong to one tenant**, use a single psql session to run `SET relations.legacy_tenant = 'acme';` with the correct tenant ID, then `\i migrations/beta-2.sql`. The file is in the package root. The transaction replaces the old uniqueness rule. For multiple tenants, prepare a reviewed per-row mapping instead. Never assign mixed grants to one tenant.
 3. Review the Better Auth migration and verify each tenant's grants before restarting. Old application versions cannot safely read the upgraded table.
 
-## Development
+## Contributing
 
-Use Node 24 and the pnpm version pinned in `package.json`.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm test
-pnpm pack
-```
-
-The pack step builds the typed ESM distribution. The plugin imports only Better Auth and local modules.
-
-The source checkout includes [the Express app](example/app.ts) and [the HTTP tests](test/company.test.ts). The Express example uses one fixed tenant, a disposable secret, automatic migrations and stub handlers. The HTTP test signs in six employees, verifies 48 permission decisions and checks logout and revocation. Use a stable secret, managed migrations and CSRF protection for state-changing routes in a deployed application.
-
-Set `RELATIONS_TEST_DATABASE_URL` to a **disposable PostgreSQL database** to include the native pool integration test. It runs migrations and writes test grants. Without this variable the native test is skipped. CI uses PostgreSQL 17.
-
-### Publishing
-
-Bump the stable version in `package.json` and merge it into `main`. The [release workflow](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/publish.yml) runs the tests, publishes the tested archive to npm as `latest` via Trusted Publishing, verifies a fresh install and creates a GitHub release. Unchanged versions and prereleases skip automatic publishing.
-
-Manual runs require the exact stable version and default to `dry-run`. Use `verify-registry` to check an existing npm release or `publish` to retry an unpublished version.
+See the [contributing guide](CONTRIBUTING.md) to run the tests and try the Express example. For security reports, follow the [security policy](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). Inspired by [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/) and [Better Auth plugins](https://www.better-auth.com/docs/concepts/plugins).
+[MIT License](LICENSE) © 2026 Better Auth ReBAC contributors
