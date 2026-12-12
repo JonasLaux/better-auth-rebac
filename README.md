@@ -161,6 +161,6 @@ Set `RELATIONS_TEST_DATABASE_URL` to a **disposable PostgreSQL database** to inc
 
 ### Publishing
 
-Run the [release workflow](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/publish.yml) on `main` with the exact stable version from `package.json`. It tests and packs the code before checking the archive. The default is a dry run. Select **Publish publicly with the latest tag** to publish that same archive via npm Trusted Publishing. No stored npm token is required.
+Run the [release workflow](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/publish.yml) on `main` with the exact stable version from `package.json`. It tests and packs the code before checking the archive. The default is a dry run. Choose `publish` to publish the tested archive as `latest` via npm Trusted Publishing and verify a fresh install. Choose `verify-registry` to repeat the checks without publishing. No stored npm token is required.
 
 Released under the MIT license. Inspired by [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/) and [Better Auth plugins](https://www.better-auth.com/docs/concepts/plugins).

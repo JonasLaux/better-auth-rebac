@@ -6,10 +6,14 @@ on:
         description: Exact stable version in package.json
         type: string
         required: true
-      publish:
-        description: Publish publicly with the latest tag
-        type: boolean
-        default: false
+      mode:
+        description: Release mode
+        type: choice
+        default: dry-run
+        options:
+          - dry-run
+          - publish
+          - verify-registry
 
 permissions:
   contents: read
@@ -51,5 +55,37 @@ jobs:
           JS
           pnpm publish better-auth-rebac-*.tgz --access public --tag latest --dry-run
       - name: Publish with npm Trusted Publishing
-        if: inputs.publish
+        if: inputs.mode == 'publish'
         run: pnpm publish better-auth-rebac-*.tgz --access public --tag latest
+  registry:
+    needs: publish
+    if: inputs.mode != 'dry-run'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Confirm the public latest tag and test a fresh install
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          for attempt in {1..10}; do
+            latest=$(npm view better-auth-rebac@latest version --prefer-online --fetch-retries=0 || true)
+            echo "Registry reports ${latest:-unavailable}, expected $RELEASE_VERSION"
+            if [[ "$latest" == "$RELEASE_VERSION" ]]; then break; fi
+            sleep 15
+          done
+          test "$latest" = "$RELEASE_VERSION"
+          npm install --ignore-scripts --no-audit --no-fund --prefer-online better-auth-rebac@latest better-auth@1.7.30
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { definePolicy, relations } from 'better-auth-rebac';
+          const pkg = JSON.parse(readFileSync('node_modules/better-auth-rebac/package.json'));
+          assert.equal(pkg.version, process.env.RELEASE_VERSION);
+          const policy = definePolicy({ finance: { admin: ['pay'] } });
+          assert.equal(policy.permissions.finance.pay.action, 'pay');
+          assert.equal(relations({ policy }).id, 'relations');
+          JS
