@@ -1,23 +1,43 @@
-# Better Auth ReBAC
+![Better Auth ReBAC — Relationship-based authorization](https://raw.githubusercontent.com/JonasLaux/better-auth-rebac/main/.github/assets/social-preview.jpg)
 
-[![Tests](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/ci.yml)
-[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![PostgreSQL 13+](https://img.shields.io/badge/PostgreSQL-13%2B-4169E1)
-[![npm](https://img.shields.io/npm/v/better-auth-rebac)](https://www.npmjs.com/package/better-auth-rebac)
+<p align="center">
+  <a href="https://www.npmjs.com/package/better-auth-rebac"><img alt="npm version" src="https://img.shields.io/npm/v/better-auth-rebac?color=00ad78&label=npm"></a>
+  <a href="https://github.com/JonasLaux/better-auth-rebac/actions/workflows/ci.yml"><img alt="Test status" src="https://github.com/JonasLaux/better-auth-rebac/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="PostgreSQL 13 and above" src="https://img.shields.io/badge/PostgreSQL-13%2B-4169E1">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-**Give a user or a team a role on a specific object.** This community plugin for [Better Auth](https://www.better-auth.com/) combines role-based permissions with relationships stored in your existing PostgreSQL database.
+**Give a team read access to a ledger. Let one person approve payments.** Better Auth ReBAC is a community plugin for [Better Auth](https://www.better-auth.com/) that lets you assign roles to users and teams on individual objects.
+
+**One PostgreSQL table · One query per permission check · Zero added runtime dependencies**
+
+```sh
+pnpm add better-auth-rebac
+```
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Server API](#server-api) · [Express example](example/app.ts) · [Security](SECURITY.md)
+
+## How it works
+
+The same person can have access through a team and through a direct grant. Here are Alice’s two paths to the HQ ledger.
+
+```mermaid
+flowchart LR
+    Alice -->|member of| Accounting
+    Accounting -->|analyst| HQ[HQ ledger]
+    Alice -->|admin| HQ
+```
+
+Remove Alice’s admin grant and she can still read the ledger through Accounting. Remove her team membership too and she loses access. Each check evaluates both paths in the same tenant using a single [SQL statement](src/relations.ts).
+
+Your policy defines which actions a role permits. TypeScript carries those choices into your routes.
 
 ```ts
 app.get("/finance/:id", allow(permissions.finance.read), getLedger);
 app.post("/finance/:id/pay", allow(permissions.finance.pay), payInvoice);
 ```
 
-[Quick start](#quick-start) · [Server API](#server-api) · [Express example](example/app.ts) · [Security](SECURITY.md)
-
-- **Typed from one policy.** TypeScript infers valid actions and roles for each resource.
-- **Direct and inherited access.** Share a ledger with Accounting and give one person permission to pay.
-- **One table and one SQL statement per decision.** Each query checks grants and membership within the same tenant.
-- **Zero added runtime dependencies.** Better Auth is the only peer dependency.
+The [Express example](example/app.ts) defines `allow` in the application. It gets the user from the Better Auth session, takes the object ID from the route, and returns `401` for a missing session or `403` for a denied permission.
 
 ## Quick start
 
@@ -25,11 +45,11 @@ app.post("/finance/:id/pay", allow(permissions.finance.pay), payInvoice);
 
 Use an ESM application with Node 22+, Better Auth 1.7.30 or later in the 1.x series, and PostgreSQL 13+ through `pg.Pool`.
 
-```sh
-pnpm add better-auth-rebac
-```
-
-With npm, run `npm install better-auth-rebac`.
+| Package manager | Command |
+| --- | --- |
+| pnpm | `pnpm add better-auth-rebac` |
+| npm | `npm install better-auth-rebac` |
+| Yarn | `yarn add better-auth-rebac` |
 
 ### 2. Define your policy
 
@@ -65,7 +85,7 @@ Review the new `authRelation` table and its two indexes. Queries use the configu
 
 ### 4. Share a ledger with a team
 
-Alice joins Accounting. All Accounting members can read the HQ ledger. Only Alice receives a direct admin grant.
+Run grants only in trusted server code after checking who may manage access. Replace the example IDs with your own Better Auth user ID, tenant, team and ledger IDs.
 
 ```ts
 import { auth, roles } from "./auth.js";
@@ -101,7 +121,9 @@ export async function canPay(headers: Headers, tenantId: string, id: string) {
 }
 ```
 
-Revoking the direct grant leaves Alice's team membership intact.
+### 6. Revoke a grant
+
+Back in the code that assigned the role, pass the same grant to `revokeRelation`.
 
 ```ts
 await auth.api.revokeRelation({ body: admin });
@@ -129,7 +151,9 @@ Use `as const` for extracted policy literals. Standard Schema validators check i
 
 ## Tenant isolation and cleanup
 
-Every operation requires a trusted tenant ID. Resolve it from verified application context. All objects in a grant belong to that tenant. Check membership in the tenant separately where required. Use the same ID for the permission check and the business operation. A direct user grant or a grant to a set of direct members can authorize access. Additional nesting does not propagate.
+- **Tenant scope** — Resolve `tenantId` from trusted application context. All objects in a grant belong to that tenant. Verify tenant membership separately where required.
+- **Object scope** — Use the same object ID for the check and the business operation. A later write can race with a revocation because each operation runs in a separate statement.
+- **Group depth** — Only direct members inherit a group's role. Nested groups do not propagate access.
 
 Call the appropriate cleanup method during deletion, before IDs can be reused.
 
@@ -141,11 +165,12 @@ await auth.api.clearRelations({ body: { tenantId, userId: "alice" } });
 await auth.api.clearRelations({ body: { tenantId, resource: "team", id: "accounting" } });
 ```
 
-Cleanup is explicit. Repeat for each affected tenant on global user deletion. Polymorphic references have no foreign keys. Revoke obsolete grants before removing a policy role or resource. Restoring a role or reusing an ID can reactivate old grants. Each method runs a separate statement. A check and a later business write are separate operations and can race with revocation. This is a small subset of Zanzibar's relationship model, without recursion or distributed consistency tokens.
+> [!IMPORTANT]
+> Cleanup is explicit. Repeat it for each affected tenant when deleting a user globally. Revoke grants before removing a role or resource from the policy. Reusing an ID or restoring a role can reactivate old grants.
 
 ## Upgrade from beta.0 or beta.1
 
-This release changes the plugin configuration and requires a tenant on every operation. Replace `relations(pool, rules)` with `relations({ policy: definePolicy(rules) })`. Existing tables also require a data migration.
+Starting with beta.2, every operation requires a tenant ID. Replace `relations(pool, rules)` with `relations({ policy: definePolicy(rules) })`. Existing tables also require a data migration.
 
 1. Back up the database, stop old application instances and verify the legacy unique index name against `migrations/beta-2.sql`.
 2. **Only if all legacy grants belong to one tenant**, use a single psql session to run `SET relations.legacy_tenant = 'acme';` with the correct tenant ID, then `\i migrations/beta-2.sql`. The file is in the package root. The transaction replaces the old uniqueness rule. For multiple tenants, prepare a reviewed per-row mapping instead. Never assign mixed grants to one tenant.
@@ -153,7 +178,15 @@ This release changes the plugin configuration and requires a tenant on every ope
 
 ## Development
 
-Use Node 24 and the pnpm version pinned in `package.json`. Run `pnpm install --frozen-lockfile`, `pnpm test`, then `pnpm pack`. The pack step builds the typed ESM distribution automatically. Express, pg, Kysely, TypeScript and PGlite are development dependencies. The plugin imports only Better Auth and local modules.
+Use Node 24 and the pnpm version pinned in `package.json`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm test
+pnpm pack
+```
+
+The pack step builds the typed ESM distribution. The plugin imports only Better Auth and local modules.
 
 The source checkout includes [the Express app](example/app.ts) and [the HTTP tests](test/company.test.ts). The Express example uses one fixed tenant, a disposable secret, automatic migrations and stub handlers. The HTTP test signs in six employees, verifies 48 permission decisions and checks logout and revocation. Use a stable secret, managed migrations and CSRF protection for state-changing routes in a deployed application.
 
@@ -163,4 +196,6 @@ Set `RELATIONS_TEST_DATABASE_URL` to a **disposable PostgreSQL database** to inc
 
 Run the [release workflow](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/publish.yml) on `main` with the exact stable version from `package.json`. It tests and packs the code before checking the archive. The default is a dry run. Choose `publish` to publish the tested archive as `latest` via npm Trusted Publishing and verify a fresh install. Choose `verify-registry` to repeat the checks without publishing. No stored npm token is required.
 
-Released under the MIT license. Inspired by [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/) and [Better Auth plugins](https://www.better-auth.com/docs/concepts/plugins).
+## License
+
+[MIT](LICENSE). Inspired by [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/) and [Better Auth plugins](https://www.better-auth.com/docs/concepts/plugins).
