@@ -24,7 +24,16 @@ test("Better Auth migration and server API", async t => {
   };
   await (await getMigrations(options)).runMigrations();
   const auth = betterAuth(options);
-  for (const endpoint of Object.values(options.plugins[0]!.endpoints)) {
+  const plugin = (await auth.$context).getPlugin("relations");
+  assert(plugin);
+  assert.equal(plugin.options.policy, policy);
+  const edit: "edit" = plugin.options.policy.permissions.document.edit.action;
+  assert.equal(edit, "edit");
+  // @ts-expect-error a team action is not a document permission
+  assert.equal(plugin.options.policy.permissions.document.join, undefined);
+  // @ts-expect-error only registered endpoints are available
+  assert.equal(plugin.endpoints.deleteRelation, undefined);
+  for (const endpoint of Object.values(plugin.endpoints)) {
     assert.equal(endpoint.path, undefined);
   }
   const { grantRelation, revokeRelation, checkRelation } = auth.api;

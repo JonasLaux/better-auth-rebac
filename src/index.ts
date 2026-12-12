@@ -6,6 +6,15 @@ import { database, type Postgres } from "./relations.js";
 
 export { definePolicy, type Permission, type Role, type Grant, type Check, type Cleanup } from "./policy.js";
 
+declare module "better-auth" {
+  interface BetterAuthPluginRegistry<AuthOptions, Options> {
+    relations: {
+      // Generic contexts pass never for Options. Keep the creator available there too.
+      creator: [Options] extends [{ policy: Policy<infer P> }] ? typeof relations<P> : typeof relations;
+    };
+  }
+}
+
 export function relations<const P extends Rules>({ policy, db }: {
   policy: Policy<P>;
   db?: Postgres;
@@ -40,6 +49,7 @@ export function relations<const P extends Rules>({ policy, db }: {
 
   return {
     id: "relations",
+    options: { policy },
     schema,
     endpoints: {
       grantRelation: createAuthEndpoint(edge, async ({ body, context }) => {
