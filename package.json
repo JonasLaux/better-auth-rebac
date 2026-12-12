@@ -40,5 +40,5 @@
   "bugs": {
     "url": "https://github.com/JonasLaux/better-auth-rebac/issues"
   },
-  "packageManager": "pnpm@11.25.0"
+  "packageManager": "pnpm@12.29.0"
 }
