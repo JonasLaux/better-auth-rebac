@@ -194,7 +194,9 @@ Set `RELATIONS_TEST_DATABASE_URL` to a **disposable PostgreSQL database** to inc
 
 ### Publishing
 
-Run the [release workflow](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/publish.yml) on `main` with the exact stable version from `package.json`. It tests and packs the code before checking the archive. The default is a dry run. Choose `publish` to publish the tested archive as `latest` via npm Trusted Publishing and verify a fresh install. Choose `verify-registry` to repeat the checks without publishing. No stored npm token is required.
+Bump the stable version in `package.json` and merge it into `main`. The [release workflow](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/publish.yml) runs the tests, publishes the tested archive to npm as `latest` via Trusted Publishing, verifies a fresh install and creates a GitHub release. Unchanged versions and prereleases skip automatic publishing.
+
+Manual runs require the exact stable version and default to `dry-run`. Use `verify-registry` to check an existing npm release or `publish` to retry an unpublished version.
 
 ## License
 

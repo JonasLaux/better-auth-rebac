@@ -1,5 +1,8 @@
 name: Publish to npm
 on:
+  push:
+    branches: [main]
+    paths: [package.json]
   workflow_dispatch:
     inputs:
       version:
@@ -21,11 +24,44 @@ permissions:
 concurrency: npm-release
 
 jobs:
-  verify:
+  version:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.select.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          node <<'JS'
+          const { execFileSync } = require('node:child_process');
+          const { appendFileSync } = require('node:fs');
+          const { BEFORE, REQUESTED, GITHUB_OUTPUT } = process.env;
+          const { version } = require('./package.json');
+          if (BEFORE) {
+            const previous = JSON.parse(execFileSync('git', ['show', BEFORE + ':package.json'])).version;
+            if (version === previous || !/^\d+\.\d+\.\d+$/.test(version)) process.exit(0);
+            if (version.localeCompare(previous, 'en', { numeric: true }) < 0 && !previous.startsWith(version + '-'))
+              throw Error('Refusing to release a lower version');
+          } else if (version !== REQUESTED) {
+            throw Error('Requested version does not match package.json');
+          }
+          appendFileSync(GITHUB_OUTPUT, 'version=' + version + '\n');
+          JS
+  verify:
+    needs: version
+    if: needs.version.outputs.version != ''
     uses: ./.github/workflows/ci.yml
+    with:
+      upload-package: true
   publish:
-    needs: verify
+    needs: [version, verify]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,7 +79,7 @@ jobs:
           name: package
       - name: Verify the tested archive
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           tar -xOf better-auth-rebac-*.tgz package/package.json > manifest.json
           node <<'JS'
@@ -55,10 +91,10 @@ jobs:
           JS
           pnpm publish better-auth-rebac-*.tgz --access public --tag latest --dry-run
       - name: Publish with npm Trusted Publishing
-        if: inputs.mode == 'publish'
+        if: github.event_name == 'push' || inputs.mode == 'publish'
         run: pnpm publish better-auth-rebac-*.tgz --access public --tag latest
   registry:
-    needs: publish
+    needs: [version, publish]
     if: inputs.mode != 'dry-run'
     runs-on: ubuntu-latest
     permissions: {}
@@ -69,7 +105,7 @@ jobs:
           package-manager-cache: false
       - name: Confirm the public latest tag and test a fresh install
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           for attempt in {1..24}; do
             latest=$(npm view better-auth-rebac@latest version --prefer-online --fetch-retries=0 || true)
@@ -92,3 +128,18 @@ jobs:
           assert.equal(policy.permissions.finance.pay.action, 'pay');
           assert.equal(relations({ policy }).id, 'relations');
           JS
+
+  release:
+    needs: [version, registry]
+    if: github.event_name == 'push' || inputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release for the verified package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "v$VERSION" --generate-notes

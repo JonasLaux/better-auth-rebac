@@ -1,5 +1,12 @@
 name: Test
-on: [push, pull_request, workflow_call]
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      upload-package:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -30,7 +37,7 @@ jobs:
       - run: pnpm pack
       - run: tar -tf *.tgz | grep -Fx package/dist/index.js
       - uses: actions/upload-artifact@v6
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.upload-package
         with:
           name: package
           path: better-auth-rebac-*.tgz

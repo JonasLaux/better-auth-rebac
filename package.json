@@ -1,6 +1,6 @@
 {
   "name": "better-auth-rebac",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "peerDependencies": {
     "better-auth": "^1.7.30"
@@ -28,7 +28,7 @@
     "prepack": "pnpm build"
   },
   "license": "MIT",
-  "description": "Typed object roles and one-hop relationship checks for Better Auth on PostgreSQL",
+  "description": "Type-safe, relationship-based authorization for Better Auth. One PostgreSQL table, one query per permission check, zero added runtime dependencies.",
   "engines": {
     "node": ">=22"
   },
