@@ -71,14 +71,17 @@ jobs:
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
-          for attempt in {1..10}; do
+          for attempt in {1..24}; do
             latest=$(npm view better-auth-rebac@latest version --prefer-online --fetch-retries=0 || true)
             echo "Registry reports ${latest:-unavailable}, expected $RELEASE_VERSION"
-            if [[ "$latest" == "$RELEASE_VERSION" ]]; then break; fi
+            # The tag can propagate before the tarball is available.
+            if [[ "$latest" == "$RELEASE_VERSION" ]] &&
+              npm install --ignore-scripts --no-audit --no-fund --prefer-online better-auth-rebac@latest better-auth@1.7.30; then
+              break
+            fi
+            if [[ "$attempt" == 24 ]]; then exit 1; fi
             sleep 15
           done
-          test "$latest" = "$RELEASE_VERSION"
-          npm install --ignore-scripts --no-audit --no-fund --prefer-online better-auth-rebac@latest better-auth@1.7.30
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { readFileSync } from 'node:fs';
