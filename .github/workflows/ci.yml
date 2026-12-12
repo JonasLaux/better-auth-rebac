@@ -20,15 +20,16 @@ jobs:
       RELATIONS_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/relations_test
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm pack
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm pack
       - run: tar -tf *.tgz | grep -Fx package/dist/index.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch'
         with:
           name: package

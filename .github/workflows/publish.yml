@@ -33,22 +33,24 @@ jobs:
           node-version: 24
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11.19.1 --ignore-scripts
-      - uses: actions/download-artifact@v4
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+      - uses: actions/download-artifact@v7
         with:
           name: package
       - name: Verify the tested archive
         run: |
           tar -xOf better-auth-rebac-*.tgz package/package.json > manifest.json
           node -e "const p = require('./manifest.json'); if (p.name !== 'better-auth-rebac' || !p.version.includes('-beta.')) process.exit(1)"
-          npm stage publish better-auth-rebac-*.tgz --access public --tag beta --dry-run
+          pnpm stage publish better-auth-rebac-*.tgz --access public --tag beta --dry-run
       - name: Stage first release for npm approval
         if: inputs.mode == 'first-release'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           test -n "$NODE_AUTH_TOKEN" || { echo "::error::Set the temporary NPM_TOKEN secret first"; exit 1; }
-          npm stage publish better-auth-rebac-*.tgz --access public --tag beta
+          pnpm stage publish better-auth-rebac-*.tgz --access public --tag beta
       - name: Stage via npm trusted publishing
         if: inputs.mode == 'trusted-publisher'
-        run: npm stage publish better-auth-rebac-*.tgz --access public --tag beta
+        run: pnpm stage publish better-auth-rebac-*.tgz --access public --tag beta

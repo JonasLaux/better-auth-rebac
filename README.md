@@ -23,19 +23,19 @@ app.post("/finance/:id/pay", allow(permissions.finance.pay), payInvoice);
 
 ### 1. Install
 
-Use an ESM application with Node 22+, Better Auth 1.7.30 or later in the 1.x series, and PostgreSQL 13+ through `pg.Pool`. Build the beta from source with Node 24.
+Use an ESM application with Node 22+, Better Auth 1.7.30 or later in the 1.x series, and PostgreSQL 13+ through `pg.Pool`. Build the beta from source with Node 24 and pnpm 11.25.0.
 
 ```sh
 git clone https://github.com/JonasLaux/better-auth-rebac.git
 cd better-auth-rebac
-npm ci
-npm pack
+pnpm install --frozen-lockfile
+pnpm pack
 ```
 
 From your application directory, install the generated archive. Adjust the path if the repositories are in different folders.
 
 ```sh
-npm install ../better-auth-rebac/better-auth-rebac-0.1.0-beta.2.tgz
+pnpm add ../better-auth-rebac/better-auth-rebac-0.1.0-beta.2.tgz
 ```
 
 ### 2. Define your policy
@@ -65,7 +65,7 @@ export const auth = betterAuth({
 For a fresh installation, run the Better Auth CLI from your application directory. Existing beta users should [upgrade the table first](#upgrade-from-beta0-or-beta1).
 
 ```sh
-npx auth@latest migrate
+pnpm dlx auth@latest migrate
 ```
 
 Review the new `authRelation` table and its two indexes. Queries use the configured PostgreSQL pool, default table and column names, and the same search path as migrations. For a custom PostgreSQL dialect, supply a compatible query client for the same database with `relations({ policy, db })`.
@@ -160,10 +160,16 @@ This release changes the plugin configuration and requires a tenant on every ope
 
 ## Development
 
-Use Node 24. Run `npm ci`, `npm test`, then `npm pack`. The pack step builds the typed ESM distribution automatically. Express, pg, Kysely, TypeScript and PGlite are development dependencies. The plugin imports only Better Auth and local modules.
+Use Node 24 and the pnpm version pinned in `package.json`. Run `pnpm install --frozen-lockfile`, `pnpm test`, then `pnpm pack`. The pack step builds the typed ESM distribution automatically. Express, pg, Kysely, TypeScript and PGlite are development dependencies. The plugin imports only Better Auth and local modules.
 
 The source checkout includes [the Express app](example/app.ts) and [the HTTP tests](test/company.test.ts). The Express example uses one fixed tenant, a disposable secret, automatic migrations and stub handlers. The HTTP test signs in six employees, verifies 48 permission decisions and checks logout and revocation. Use a stable secret, managed migrations and CSRF protection for state-changing routes in a deployed application.
 
 Set `RELATIONS_TEST_DATABASE_URL` to a **disposable PostgreSQL database** to include the native pool integration test. It runs migrations and writes test grants. Without this variable the native test is skipped. CI uses PostgreSQL 17.
+
+### Publishing
+
+The [release workflow](.github/workflows/publish.yml) uses pnpm to stage the tested beta archive on the npm registry. It defaults to a dry run. Choose `trusted-publisher` after linking this workflow in the npm package settings. Staging requires a maintainer to approve the version on npm before it goes live.
+
+To inspect the archive locally without uploading anything, run `pnpm publish --dry-run --access public --tag beta` on a clean, up-to-date main branch.
 
 Released under the MIT license. Inspired by [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/) and [Better Auth plugins](https://www.better-auth.com/docs/concepts/plugins).
