@@ -75,7 +75,7 @@ export const auth = betterAuth({
 
 ### 3. Migrate
 
-For a fresh installation, run the Better Auth CLI from your application directory. Users upgrading from beta.0 or beta.1 should [upgrade the table first](#upgrade-from-beta0-or-beta1).
+Run the Better Auth CLI from your application directory.
 
 ```sh
 pnpm dlx auth@latest migrate
@@ -167,14 +167,6 @@ await auth.api.clearRelations({ body: { tenantId, resource: "team", id: "account
 
 > [!IMPORTANT]
 > Cleanup is explicit. Repeat it for each affected tenant when deleting a user globally. Revoke grants before removing a role or resource from the policy. Reusing an ID or restoring a role can reactivate old grants.
-
-## Upgrade from beta.0 or beta.1
-
-Starting with beta.2, every operation requires a tenant ID. Replace `relations(pool, rules)` with `relations({ policy: definePolicy(rules) })`. Existing tables also require a data migration.
-
-1. Back up the database, stop old application instances and verify the legacy unique index name against `migrations/beta-2.sql`.
-2. **Only if all legacy grants belong to one tenant**, use a single psql session to run `SET relations.legacy_tenant = 'acme';` with the correct tenant ID, then `\i migrations/beta-2.sql`. The file is in the package root. The transaction replaces the old uniqueness rule. For multiple tenants, prepare a reviewed per-row mapping instead. Never assign mixed grants to one tenant.
-3. Review the Better Auth migration and verify each tenant's grants before restarting. Old application versions cannot safely read the upgraded table.
 
 ## Contributing
 
