@@ -3,7 +3,7 @@
 [![Tests](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![PostgreSQL 13+](https://img.shields.io/badge/PostgreSQL-13%2B-4169E1)
-![Beta](https://img.shields.io/badge/status-beta-orange)
+[![npm](https://img.shields.io/npm/v/better-auth-rebac)](https://www.npmjs.com/package/better-auth-rebac)
 
 **Give a user or a team a role on a specific object.** This community plugin for [Better Auth](https://www.better-auth.com/) combines role-based permissions with relationships stored in your existing PostgreSQL database.
 
@@ -23,20 +23,13 @@ app.post("/finance/:id/pay", allow(permissions.finance.pay), payInvoice);
 
 ### 1. Install
 
-Use an ESM application with Node 22+, Better Auth 1.7.30 or later in the 1.x series, and PostgreSQL 13+ through `pg.Pool`. Build the beta from source with Node 24 and pnpm 11.25.0.
+Use an ESM application with Node 22+, Better Auth 1.7.30 or later in the 1.x series, and PostgreSQL 13+ through `pg.Pool`.
 
 ```sh
-git clone https://github.com/JonasLaux/better-auth-rebac.git
-cd better-auth-rebac
-pnpm install --frozen-lockfile
-pnpm pack
+pnpm add better-auth-rebac
 ```
 
-From your application directory, install the generated archive. Adjust the path if the repositories are in different folders.
-
-```sh
-pnpm add ../better-auth-rebac/better-auth-rebac-0.1.0-beta.2.tgz
-```
+With npm, run `npm install better-auth-rebac`.
 
 ### 2. Define your policy
 
@@ -62,7 +55,7 @@ export const auth = betterAuth({
 
 ### 3. Migrate
 
-For a fresh installation, run the Better Auth CLI from your application directory. Existing beta users should [upgrade the table first](#upgrade-from-beta0-or-beta1).
+For a fresh installation, run the Better Auth CLI from your application directory. Users upgrading from beta.0 or beta.1 should [upgrade the table first](#upgrade-from-beta0-or-beta1).
 
 ```sh
 pnpm dlx auth@latest migrate
@@ -168,8 +161,6 @@ Set `RELATIONS_TEST_DATABASE_URL` to a **disposable PostgreSQL database** to inc
 
 ### Publishing
 
-The [release workflow](.github/workflows/publish.yml) uses pnpm to stage the tested beta archive on the npm registry. It defaults to a dry run. Choose `trusted-publisher` after linking this workflow in the npm package settings. Staging requires a maintainer to approve the version on npm before it goes live.
-
-To inspect the archive locally without uploading anything, run `pnpm publish --dry-run --access public --tag beta` on a clean, up-to-date main branch.
+Run the [release workflow](https://github.com/JonasLaux/better-auth-rebac/actions/workflows/publish.yml) on `main` with the exact stable version from `package.json`. It tests and packs the code before checking the archive. The default is a dry run. Select **Publish publicly with the latest tag** to publish that same archive via npm Trusted Publishing. No stored npm token is required.
 
 Released under the MIT license. Inspired by [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/) and [Better Auth plugins](https://www.better-auth.com/docs/concepts/plugins).
